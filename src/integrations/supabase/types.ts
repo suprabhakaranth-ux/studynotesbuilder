@@ -25,6 +25,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           block_order: number
           content?: string | null
@@ -67,6 +68,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           chapter_order?: number
           created_at?: string
@@ -107,6 +109,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -132,6 +135,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           conversation_id: string
@@ -175,6 +179,7 @@ export type Database = {
           topic_data: Json | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           blocks_data?: Json | null
           chapters_data?: Json | null
@@ -220,6 +225,7 @@ export type Database = {
           topic_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id: string
@@ -266,6 +272,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           content?: string | null
           created_at?: string | null
@@ -306,6 +313,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           file_path?: string | null
@@ -346,6 +354,7 @@ export type Database = {
           user_id: string
           year: number
         }
+        ComputedFields: never
         Insert: {
           color?: string
           created_at?: string
@@ -379,6 +388,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           content?: string | null
           created_at?: string | null
@@ -424,6 +434,7 @@ export type Database = {
           x: number
           y: number
         }
+        ComputedFields: never
         Insert: {
           anchor_text?: string
           created_at?: string
@@ -469,6 +480,7 @@ export type Database = {
           topic_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           presentation_id: string
@@ -485,9 +497,9 @@ export type Database = {
       }
       topic_versions: {
         Row: {
-          blocks: Json
+          blocks: NonNullable<Json>
           created_at: string
-          heading_nodes: Json
+          heading_nodes: NonNullable<Json>
           id: string
           mnemonic: string | null
           summary: string | null
@@ -495,10 +507,11 @@ export type Database = {
           user_id: string
           word_count: number
         }
+        ComputedFields: never
         Insert: {
-          blocks?: Json
+          blocks?: NonNullable<Json>
           created_at?: string
-          heading_nodes?: Json
+          heading_nodes?: NonNullable<Json>
           id?: string
           mnemonic?: string | null
           summary?: string | null
@@ -507,9 +520,9 @@ export type Database = {
           word_count?: number
         }
         Update: {
-          blocks?: Json
+          blocks?: NonNullable<Json>
           created_at?: string
-          heading_nodes?: Json
+          heading_nodes?: NonNullable<Json>
           id?: string
           mnemonic?: string | null
           summary?: string | null
@@ -531,6 +544,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           chapter_id?: string | null
           created_at?: string | null
@@ -577,6 +591,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
