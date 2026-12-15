@@ -1,5 +1,7 @@
  # Architecture rules
 
+- Paginate Export Center hierarchy and Study Pack data with deterministic ordering; database row caps must not silently omit newer topics or note content.
+
 - Load topic slide links and PDF rendering only when the + menu opens the slides window; keep associations in a separate workspace-protected table without deletion cascades so main notes and Recycle Bin restores remain independent.
 - Capture a mapped ProseMirror selection bookmark before image picking and insert uploads in the same live editor; this preserves cursor placement without overwriting intervening edits or another topic.
 - Handle uploaded block images through an async Word-export adapter while leaving the existing text parser and topic export unchanged; this adds image embedding without changing numbering or leaf/container traversal.

@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllExportRows } from "./fetchAllExportRows";
 import type {
   ExportSubject,
   ExportChapter,
@@ -24,7 +25,8 @@ function buildHeadingTree(
   );
   const roots: ExportHeadingNode[] = [];
   rows.forEach((r) => {
-    const node = map.get(r.id)!;
+    const node = map.get(r.id);
+    if (!node) return;
     if (r.parent_id) {
       const parent = map.get(r.parent_id);
       if (parent) parent.children.push(node);
@@ -44,11 +46,12 @@ export async function fetchStudyData(
   if (topicIds.length === 0) return [];
 
   // 1. Fetch topics
-  const { data: topicsData, error: topicsErr } = await supabase
+  const { data: topicsData, error: topicsErr } = await fetchAllExportRows(() => supabase
     .from("topics")
     .select("id, subject_id, chapter_id, title, created_at")
     .in("id", topicIds)
-    .eq("user_id", userId);
+    .eq("user_id", userId)
+    .order("id", { ascending: true }));
   if (topicsErr) throw topicsErr;
   if (!topicsData || topicsData.length === 0) return [];
 
@@ -62,18 +65,20 @@ export async function fetchStudyData(
 
   const [subjectsRes, chaptersRes] = await Promise.all([
     subjectIds.length
-      ? supabase
+      ? fetchAllExportRows(() => supabase
           .from("subjects")
           .select("id, name, color")
           .in("id", subjectIds)
           .eq("user_id", userId)
+          .order("id", { ascending: true }))
       : Promise.resolve({ data: [] as ExportSubject[], error: null } as any),
     chapterIds.length
-      ? supabase
+      ? fetchAllExportRows(() => supabase
           .from("chapters")
           .select("id, subject_id, name, chapter_order")
           .in("id", chapterIds)
           .eq("user_id", userId)
+          .order("id", { ascending: true }))
       : Promise.resolve({ data: [] as ExportChapter[], error: null } as any),
   ]);
   if ((subjectsRes as any).error) throw (subjectsRes as any).error;
@@ -89,28 +94,32 @@ export async function fetchStudyData(
   // 3. Fetch blocks, summaries, mnemonics, heading_nodes in parallel
   const ids = topicsData.map((t) => t.id);
   const [blocksRes, summariesRes, mnemonicsRes, headingsRes] = await Promise.all([
-    supabase
+    fetchAllExportRows(() => supabase
       .from("blocks")
       .select("id, topic_id, type, content, block_order, headings")
       .in("topic_id", ids)
       .eq("user_id", userId)
-      .order("block_order", { ascending: true }),
-    supabase
+      .order("block_order", { ascending: true })
+      .order("id", { ascending: true })),
+    fetchAllExportRows(() => supabase
       .from("summaries")
       .select("topic_id, content")
       .in("topic_id", ids)
-      .eq("user_id", userId),
-    supabase
+      .eq("user_id", userId)
+      .order("id", { ascending: true })),
+    fetchAllExportRows(() => supabase
       .from("mnemonics")
       .select("topic_id, content")
       .in("topic_id", ids)
-      .eq("user_id", userId),
-    supabase
+      .eq("user_id", userId)
+      .order("id", { ascending: true })),
+    fetchAllExportRows(() => supabase
       .from("heading_nodes")
       .select("id, topic_id, title, notes, parent_id, node_order")
       .in("topic_id", ids)
       .eq("user_id", userId)
-      .order("node_order", { ascending: true }),
+      .order("node_order", { ascending: true })
+      .order("id", { ascending: true })),
   ]);
   if (blocksRes.error) throw blocksRes.error;
   if (summariesRes.error) throw summariesRes.error;
@@ -187,21 +196,24 @@ export async function fetchStudyData(
 /** Fetch the full hierarchy for the Export Center tree. */
 export async function fetchHierarchy(userId: string) {
   const [subjects, chapters, topics] = await Promise.all([
-    supabase
+    fetchAllExportRows(() => supabase
       .from("subjects")
       .select("id, name, color, year")
       .eq("user_id", userId)
-      .order("name", { ascending: true }),
-    supabase
+      .order("name", { ascending: true })
+      .order("id", { ascending: true })),
+    fetchAllExportRows(() => supabase
       .from("chapters")
       .select("id, subject_id, name, chapter_order")
       .eq("user_id", userId)
-      .order("chapter_order", { ascending: true }),
-    supabase
+      .order("chapter_order", { ascending: true })
+      .order("id", { ascending: true })),
+    fetchAllExportRows(() => supabase
       .from("topics")
       .select("id, subject_id, chapter_id, title, created_at")
       .eq("user_id", userId)
-      .order("created_at", { ascending: true }),
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })),
   ]);
   if (subjects.error) throw subjects.error;
   if (chapters.error) throw chapters.error;
