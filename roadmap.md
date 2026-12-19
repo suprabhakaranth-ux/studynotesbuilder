@@ -12,3 +12,7 @@
 # LLM note formatting
 - [x] Add an undoable formatting icon for selected points or the active note, with blank lines before and after each body paragraph.
 - [x] Verify formatting, numbering, selection scope, repeat clicks, and undo using disposable notes only.
+# Export workflow
+- [x] Generate once before offering View or Download; choose combined or separate files afterward.
+- [x] Prepare separate files from the generated snapshot and always deliver them in a ZIP.
+- [x] Verified HTML preview, combined HTML/PDF/Word/ZIP downloads, and separate ZIP entries on two chapters without changing study notes.

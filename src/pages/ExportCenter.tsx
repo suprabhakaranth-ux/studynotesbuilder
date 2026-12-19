@@ -7,7 +7,6 @@ import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
@@ -118,6 +117,9 @@ export default function ExportCenter({ embedded = false, onBack }: ExportCenterP
   const [format, setFormat] = useState<"zip" | "pdf" | "docx" | "html">("pdf");
 
   const [separate, setSeparate] = useState(false);
+  const [action, setAction] = useState<"view" | "download" | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
   const [separateResult, setSeparateResult] = useState<SeparateResult | null>(null);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [viewerUrl, setViewerUrl] = useState<string | null>(null);
@@ -133,7 +135,28 @@ export default function ExportCenter({ embedded = false, onBack }: ExportCenterP
   useEffect(() => {
     setArtifacts(null);
     setSeparateResult(null);
-  }, [selected, opts, separate, separate ? format : null]);
+    setAction(null);
+    setDownloadError(null);
+    closeViewer();
+  }, [selected, opts]);
+
+  // Packaging uses the generated snapshot, never another load of the notes.
+  useEffect(() => {
+    let active = true;
+    setSeparateResult(null);
+    setDownloadError(null);
+    setPreparing(false);
+    if (!artifacts || action !== "download" || !separate) return;
+    setPreparing(true);
+    const snapshotTopics = artifacts.bundles.map((b) => b.topic);
+    const groups = planFileGroups(new Set(snapshotTopics.map((t) => t.id)), topics, chapters);
+    buildSeparateFiles({ groups, userId: user?.id ?? "", opts, format,
+      bundles: artifacts.bundles, exportedAt: artifacts.exportedAt,
+    }).then((result) => { if (active) setSeparateResult(result); })
+      .catch((e) => { if (active) setDownloadError(e?.message || "Could not prepare separate files."); })
+      .finally(() => { if (active) setPreparing(false); });
+    return () => { active = false; };
+  }, [artifacts, action, separate, format]);
 
   // Revoke any active blob URL on unmount.
   useEffect(() => {
@@ -153,17 +176,6 @@ export default function ExportCenter({ embedded = false, onBack }: ExportCenterP
     setSeparateResult(null);
     setDialogOpen(true);
     try {
-      if (separate) {
-        const groups = planFileGroups(selected, topics, chapters);
-        const res = await buildSeparateFiles({
-          groups, userId: user.id, opts, format,
-          onProgress: (e) => setProgress((p) => [...p, e]),
-        });
-        setSeparateResult(res);
-        setDone(true);
-        toast({ title: "Files ready", description: `${res.count} file${res.count === 1 ? "" : "s"} ready to download.` });
-        return;
-      }
       const built = await buildStudyPack({
         topicIds: Array.from(selected),
         userId: user.id,
@@ -174,7 +186,7 @@ export default function ExportCenter({ embedded = false, onBack }: ExportCenterP
       setDone(true);
       toast({
         title: "Study Pack ready",
-        description: `Choose a format to download or view online.`,
+        description: `Choose View or Download. Your pack is already generated.`,
       });
     } catch (e: any) {
       console.error("Study Pack failed:", e);
@@ -236,10 +248,8 @@ export default function ExportCenter({ embedded = false, onBack }: ExportCenterP
         </div>
 
         <p className="text-sm text-muted-foreground mb-6 max-w-2xl">
-          Generate a self-contained <strong>Study Pack</strong> — a single ZIP
-          containing PDF, Word, and standalone HTML versions of your notes.
-          Designed as a long-term offline backup that stays usable even without
-          this application.
+          Select your notes and generate the <strong>Study Pack</strong> first.
+          Then view it, or download one combined document or separate chapter/topic files in a ZIP.
         </p>
 
         {user && <BackupCard userId={user.id} />}
@@ -379,67 +389,53 @@ export default function ExportCenter({ embedded = false, onBack }: ExportCenterP
                     : "Generate Study Pack"}
               </Button>
 
-              <div className="flex items-start gap-2 rounded-md border p-2">
-                <Checkbox
-                  id="separate-files"
-                  checked={separate}
-                  onCheckedChange={(c) => setSeparate(c === true)}
-                  className="mt-0.5"
-                />
-                <Label htmlFor="separate-files" className="text-sm font-normal leading-snug cursor-pointer">
-                  Download as separate files
-                  <span className="block text-[11px] text-muted-foreground">
-                    One file per fully selected chapter, otherwise one per topic. Named after the chapter/topic; several files arrive in one ZIP.
-                  </span>
-                </Label>
-              </div>
-
-              <div className="space-y-2">
-                <Label className="text-sm">Format</Label>
-                <Select value={format} onValueChange={(v) => setFormat(v as typeof format)}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="pdf">PDF — paginated, viewable</SelectItem>
-                    <SelectItem value="html">HTML — continuous scroll, viewable</SelectItem>
-                    <SelectItem value="docx">Word (.docx) — download only</SelectItem>
-                    <SelectItem value="zip">ZIP bundle (all formats) — download only</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  variant="outline"
-                  disabled={separate || !artifacts || format === "docx" || format === "zip"}
-                  onClick={onView}
-                  title={
-                    !artifacts
-                      ? "Generate the pack first"
-                      : format === "docx" || format === "zip"
-                        ? "This format can't be viewed in-browser"
-                        : "Open in a new tab"
-                  }
-                >
-                  <Eye className="w-4 h-4 mr-2" />
-                  View online
-                </Button>
-                <Button
-                  disabled={separate ? !separateResult : !artifacts}
-                  onClick={onDownload}
-                  title={!artifacts ? "Generate the pack first" : "Download this format"}
-                >
-                  <Download className="w-4 h-4 mr-2" />
-                  Download
-                </Button>
-              </div>
-
-              {!artifacts && !separateResult && !running && (
-                <p className="text-[11px] text-muted-foreground">
-                  Generate the pack once, then download or view any format.
-                </p>
-              )}
+              {!artifacts && <p className="text-xs text-muted-foreground">Step 1: Generate your selected notes. View and download choices appear when ready.</p>}
+              {artifacts && <div className="space-y-3">
+                <h3 className="font-semibold text-sm">Step 2: View or download</h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button variant={action === "view" ? "default" : "outline"} onClick={() => { setAction("view"); if (format === "zip" || format === "docx") setFormat("pdf"); }}>
+                    <Eye className="w-4 h-4 mr-2" />View
+                  </Button>
+                  <Button variant={action === "download" ? "default" : "outline"} onClick={() => setAction("download")}>
+                    <Download className="w-4 h-4 mr-2" />Download
+                  </Button>
+                </div>
+                {action === "download" && <div className="space-y-2">
+                  <Label htmlFor="download-layout">Step 3: One document or separate files</Label>
+                  <Select value={separate ? "separate" : "combined"} onValueChange={(v) => setSeparate(v === "separate")}>
+                    <SelectTrigger id="download-layout"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="combined">One combined document</SelectItem>
+                      <SelectItem value="separate">Separate files (ZIP)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">{separate
+                    ? "One file per fully selected chapter; partially selected chapters get one file per selected topic. All files arrive together in a ZIP."
+                    : "All selected notes in one document. All formats downloads a ZIP containing PDF, Word, and HTML versions."}</p>
+                </div>}
+                {action && <div className="space-y-2">
+                  <Label htmlFor="export-format">Format</Label>
+                  <Select value={format} onValueChange={(v) => setFormat(v as typeof format)}>
+                    <SelectTrigger id="export-format"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="pdf">PDF</SelectItem>
+                      <SelectItem value="html">HTML</SelectItem>
+                      {action === "download" && <SelectItem value="docx">Word (.docx)</SelectItem>}
+                      {action === "download" && <SelectItem value="zip">All formats (ZIP)</SelectItem>}
+                    </SelectContent>
+                  </Select>
+                </div>}
+                {action === "view" && <Button className="w-full" variant="outline" onClick={onView}>
+                  <Eye className="w-4 h-4 mr-2" />View pack
+                </Button>}
+                {action === "download" && <>
+                  {downloadError && <p role="alert" className="text-sm text-destructive">{downloadError} Choose another format or switch to one combined document to try again.</p>}
+                  {separateResult && <p className="text-xs text-muted-foreground">ZIP ready: {separateResult.count} file{separateResult.count === 1 ? "" : "s"}.</p>}
+                  <Button className="w-full" disabled={separate && (!separateResult || preparing)} onClick={onDownload}>
+                    <Download className="w-4 h-4 mr-2" />{preparing ? "Preparing separate files…" : separate ? "Download ZIP" : "Download document"}
+                  </Button>
+                </>}
+              </div>}
             </div>
 
             <p className="text-[11px] text-muted-foreground">

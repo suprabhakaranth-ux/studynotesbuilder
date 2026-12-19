@@ -55,11 +55,13 @@ export async function buildSeparateFiles(args: {
   opts: ExportOptions;
   format: SeparateFormat;
   onProgress?: ProgressCallback;
+  bundles?: TopicBundle[];
+  exportedAt?: Date;
 }): Promise<SeparateResult> {
   const { groups, userId, opts, format, onProgress } = args;
-  const exportedAt = new Date();
+  const exportedAt = args.exportedAt ?? new Date();
   onProgress?.({ stage: "fetching", message: "Loading topics from database…" });
-  const all = await fetchStudyData(groups.flatMap((g) => g.topicIds), userId);
+  const all = args.bundles ?? await fetchStudyData(groups.flatMap((g) => g.topicIds), userId);
   const byId = new Map<string, TopicBundle>(all.map((b) => [b.topic.id, b]));
 
   const used = new Set<string>();
@@ -75,7 +77,7 @@ export async function buildSeparateFiles(args: {
     const g = groups[i];
     const ids = new Set(g.topicIds);
     const bundles = all.filter((b) => ids.has(b.topic.id));
-    if (bundles.length === 0 && !g.topicIds.some((id) => byId.has(id))) continue;
+    if (g.topicIds.some((id) => !byId.has(id))) throw new Error("Some selected topics are missing. Generate the pack again before downloading.");
     const base = unique(safeFileName(g.name));
     onProgress?.({ stage: "rendering", message: `File ${i + 1} of ${groups.length}: ${g.name}` });
     const wantPdf = format === "pdf" || format === "zip";
@@ -90,10 +92,6 @@ export async function buildSeparateFiles(args: {
   }
   if (files.length === 0) throw new Error("No topics found for selection.");
 
-  if (files.length === 1) {
-    onProgress?.({ stage: "done", message: "File ready.", percent: 100 });
-    return { blob: files[0].blob, filename: files[0].name, count: 1 };
-  }
   onProgress?.({ stage: "zipping", message: `Packaging ${files.length} files…` });
   const zip = new JSZip();
   for (const f of files) zip.file(f.name, f.blob);
