@@ -3,7 +3,11 @@ import * as React from "react";
 import type { ToastActionElement, ToastProps } from "@/components/ui/toast";
 
 const TOAST_LIMIT = 1;
-const TOAST_REMOVE_DELAY = 1000000;
+const TOAST_REMOVE_DELAY = 200;
+
+export function getToastDuration(props: { duration?: number; variant?: string; action?: unknown }) {
+  return props.duration ?? (props.variant === "destructive" ? 6000 : props.action ? 8000 : 2000);
+}
 
 type ToasterToast = ToastProps & {
   id: string;
@@ -148,6 +152,7 @@ function toast({ ...props }: Toast) {
     type: "ADD_TOAST",
     toast: {
       ...props,
+      duration: getToastDuration(props),
       id,
       open: true,
       onOpenChange: (open) => {
@@ -155,6 +160,11 @@ function toast({ ...props }: Toast) {
       },
     },
   });
+
+  // Keep confirmations brief even while the pointer remains over the toast,
+  // which pauses the notification library's own countdown.
+  const duration = getToastDuration(props);
+  if (Number.isFinite(duration) && duration > 0) setTimeout(dismiss, duration);
 
   return {
     id: id,
